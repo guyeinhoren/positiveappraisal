@@ -19,10 +19,11 @@
     font-family:"Heebo","Assistant","Arial Hebrew",Arial,sans-serif;color:var(--ink);
     background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
     -webkit-user-select:none;user-select:none;touch-action:manipulation}
-  .screen{position:fixed;inset:0;display:none;opacity:0;
+  .screen{position:fixed;inset:0;display:none;opacity:0;z-index:1;
     height:100vh;height:100dvh;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   .screen.on{display:flex}
+  .screen.top{z-index:2}
   .screen.show{opacity:1}
   .screen.fade{transition:opacity var(--fade) ease}
 
@@ -40,8 +41,12 @@
   .status{margin-top:20px;font-size:15px;color:var(--muted);min-height:22px}
   .hidden{display:none!important}
 
-  /* ---------- blank screen ---------- */
-  #blank{background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%)}
+  /* ---------- listening screen (במקום המסך הריק) ---------- */
+  #blank{flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vh,22px);
+    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%)}
+  #blank svg{width:clamp(64px,11vw,110px);height:auto;color:#1a1d26}
+  #blank .listen-text{font-size:clamp(24px,3.2vw,44px);font-weight:300;color:var(--ink-soft)}
+  #dbg{position:absolute;bottom:8px;left:8px;direction:ltr;font:12px/1.4 monospace;color:#b00;max-width:90vw;word-break:break-all}
 
   /* ---------- question screen ---------- */
   #question{flex-direction:column;align-items:center;justify-content:flex-end;
@@ -97,7 +102,16 @@
 </section>
 
 <!-- ============ blank (sound plays here) ============ -->
-<section id="blank" class="screen" aria-hidden="true"></section>
+<section id="blank" class="screen" role="status" aria-live="polite">
+  <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M24 44C24 26 36 17 47 17C60 17 68 27 68 40C68 52 59 57 54 65C50 72 50 80 44 85C38 89 30 86 29 79"/>
+    <circle cx="46" cy="40" r="5.5" fill="currentColor" stroke="none"/>
+    <path d="M78 30C84 38 84 52 78 60"/>
+    <path d="M89 20C99 33 99 57 89 70"/>
+  </svg>
+  <div class="listen-text">נא להאזין לשמע</div>
+  <div id="dbg" class="hidden"></div>
+</section>
 
 <!-- ============ question ============ -->
 <section id="question" class="screen">
@@ -131,7 +145,7 @@ const CONFIG = {
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHAFZWybKuduzpErl7aKzgC05m81tHAedVpjHe5XhwaxR_EA08hvKQsWNqViPny4QC/exec",
   // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
   AUDIO_PATTERN: "sounds/{n}.mp3",
-  BLANK_MS: 7000,       // מסך ריק + שמע
+  BLANK_MS: 7000,       // מסך "נא להאזין לשמע" + שמע
   FADE_MS: 3000,        // fade בין שאלות
   RANDOMIZE_OPTIONS: false,  // true = סדר התשובות על המסך יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
   INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
@@ -180,21 +194,25 @@ function makeParticipantId(){
 }
 
 const screens = ["intro","blank","question","end"].map($);
-function hideAll(){ screens.forEach(s => { s.classList.remove("on","show","fade"); }); }
+function hideAll(){ screens.forEach(s => { s.classList.remove("on","show","fade","top"); }); }
 
-async function showScreen(el, {fadeIn=false} = {}){
+// מציג מסך מיד (בלי אנימציה)
+async function showScreen(el){
   hideAll();
   el.classList.add("on");
-  if (fadeIn){ el.classList.add("fade"); }
   await raf2();
   el.classList.add("show");
 }
-async function fadeOutTo(el){
-  // מסך נוכחי מתעמעם (FADE_MS) אל מסך הרקע
-  el.classList.add("fade");
-  document.documentElement.style.setProperty("--fade", CONFIG.FADE_MS + "ms");
-  el.classList.remove("show");
+// המסך הנוכחי מתעמעם (FADE_MS) והמסך הבא כבר ממתין מתחתיו
+async function fadeTo(cur, next){
+  hideAll();
+  next.classList.add("on","show");
+  cur.classList.add("on","show","top");
+  await raf2();
+  cur.classList.add("fade");
+  cur.classList.remove("show");
   await sleep(CONFIG.FADE_MS);
+  cur.classList.remove("on","fade","top");
 }
 
 /* ---------- audio ---------- */
@@ -202,14 +220,19 @@ const audio = $("audio");
 function audioSrc(n){
   return CONFIG.AUDIO_PATTERN.replace("{nn}", String(n).padStart(2,"0")).replace("{n}", String(n));
 }
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const DEBUG = /[?&]debug/.test(location.search);
+const dbg = msg => { if (DEBUG){ const d=$("dbg"); d.classList.remove("hidden"); d.textContent = msg; console.log("[audio]", msg); } };
+audio.addEventListener("error", () => { const c = audio.error ? audio.error.code : "?"; dbg("שגיאת שמע (code " + c + ") – הקובץ לא נמצא או לא נתמך: " + audio.getAttribute("src")); });
+audio.addEventListener("playing", () => dbg("מנגן: " + audio.getAttribute("src")));
 function playSound(n){
   try{
     audio.pause();
     audio.src = audioSrc(n);
-    audio.currentTime = 0;
+    audio.load();
     const p = audio.play();
-    if (p && p.catch) p.catch(()=>{});
-  }catch(e){}
+    if (p && p.catch) p.catch(e => dbg("הדפדפן חסם ניגון: " + e.name + " – " + audio.getAttribute("src")));
+  }catch(e){ dbg("שגיאה: " + e); }
 }
 function stopSound(){ try{ audio.pause(); }catch(e){} }
 
@@ -260,8 +283,8 @@ function waitForChoice(){
 async function runTask(){
   startedAt = Date.now();
   for (let i = 0; i < N; i++){
-    // מסך ריק + שמע
-    await showScreen($("blank"));
+    // מסך "נא להאזין לשמע" (fade מהמסך הקודם) ואז שמע
+    if (i === 0) await fadeTo($("intro"), $("blank")); else await fadeTo($("question"), $("blank"));
     playSound(i+1);
     await sleep(CONFIG.BLANK_MS);
     stopSound();
@@ -272,11 +295,9 @@ async function runTask(){
     const r = await waitForChoice();
     responses.push({n:i+1, choice:r.choice, rt:r.rt});
 
-    // fade (3 שניות) למסך הריק של השאלה הבאה / למסך הסיום
     await sleep(120);               // רגע קצר לראות את הבחירה
-    await fadeOutTo($("question"));
   }
-  await showScreen($("end"), {fadeIn:true});
+  await fadeTo($("question"), $("end"));
   await finish();
 }
 
@@ -348,7 +369,7 @@ $("retryBtn").addEventListener("click", trySend);
 $("csvBtn").addEventListener("click", downloadCSV);
 $("startBtn").addEventListener("click", () => {
   // נגינה בתוך לחיצת המשתמש — פותחת את חסימת האודיו בדפדפני מובייל (iOS/Android)
-  try{ audio.src = audioSrc(1); const p = audio.play(); if (p && p.then) p.then(()=>audio.pause()).catch(()=>{}); }catch(e){}
+  try{ audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(()=>{}); }catch(e){}
   $("startBtn").disabled = true;
   runTask();
 }, {once:true});
