@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>מטלה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0f172a; --ink-soft:#1e293b; --muted:#64748b;
+    --card-border:#b6ccef; --card-hover:#8fb0e6; --accent:#2f5fd0;
+    --fade:3s;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;
+    font-family:"Heebo","Assistant","Arial Hebrew",Arial,sans-serif;color:var(--ink);
+    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
+    -webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .screen{position:fixed;inset:0;display:none;opacity:0;
+    height:100vh;height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .screen.on{display:flex}
+  .screen.show{opacity:1}
+  .screen.fade{transition:opacity var(--fade) ease}
+
+  /* ---------- text screens (intro / end) ---------- */
+  .text-screen{align-items:center;justify-content:center;padding:24px;overflow-y:auto}
+  .panel{max-width:640px;width:100%;margin:auto;text-align:center}
+  .panel h1{font-size:clamp(28px,6vw,44px);font-weight:800;margin:0 0 24px}
+  .panel p{font-size:clamp(18px,4.2vw,24px);line-height:1.7;margin:0 0 12px;color:var(--ink-soft)}
+  .panel .instr{margin:24px 0 32px}
+  .btn{font:inherit;font-weight:700;font-size:clamp(20px,4.5vw,26px);color:#fff;background:var(--accent);
+    border:0;border-radius:16px;padding:16px 48px;min-height:56px;cursor:pointer;
+    box-shadow:0 6px 18px rgba(47,95,208,.28)}
+  .btn:active{transform:translateY(1px)}
+  .btn.secondary{background:#fff;color:var(--accent);border:2px solid var(--card-border);box-shadow:none;font-size:18px;padding:12px 28px;min-height:48px}
+  .status{margin-top:20px;font-size:15px;color:var(--muted);min-height:22px}
+  .hidden{display:none!important}
+
+  /* ---------- blank screen ---------- */
+  #blank{background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%)}
+
+  /* ---------- question screen ---------- */
+  #question{flex-direction:column;align-items:center;justify-content:flex-end;
+    padding-left:clamp(12px,5vw,70px);padding-right:clamp(12px,5vw,70px);
+    padding-bottom:clamp(28px,6vh,60px);gap:clamp(12px,2.5vh,28px)}
+  .q-head{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:0;padding-top:12px}
+  .q-title{font-weight:800;text-align:center;margin:0;line-height:1.25;
+    font-size:clamp(26px,5.2vw,68px);max-width:1200px;text-wrap:balance}
+  .q-instr{margin:clamp(14px,3vh,34px) 0 0;font-size:clamp(17px,2.4vw,28px);font-weight:300;text-align:center;color:var(--ink-soft)}
+  .q-instr:empty{display:none}
+  .options{display:flex;flex-direction:row;gap:clamp(12px,2vw,26px);width:100%;max-width:1250px;height:clamp(200px,38vh,390px)}
+  .opt{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;
+    font:inherit;font-weight:400;color:var(--ink-soft);
+    font-size:clamp(20px,2.6vw,38px);line-height:1.35;
+    background:#fff;border:2px solid var(--card-border);border-radius:28px;padding:20px;cursor:pointer;
+    transition:border-color .15s, box-shadow .15s, transform .08s}
+  @media (hover:hover){.opt:hover{border-color:var(--card-hover);box-shadow:0 8px 24px rgba(47,95,208,.14)}}
+  .opt:active,.opt.picked{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,95,208,.18);transform:scale(.99)}
+  .counter{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));
+    font-size:15px;color:var(--muted);direction:ltr;font-variant-numeric:tabular-nums}
+
+  /* ---------- mobile / narrow / portrait ---------- */
+  @media (max-width:760px), (max-aspect-ratio:1/1){
+    #question{justify-content:flex-start;padding-top:clamp(16px,4vh,40px);padding-bottom:44px;overflow-y:auto}
+    .q-head{flex:0 0 auto;padding:clamp(8px,3vh,28px) 0}
+    .q-title{font-size:clamp(26px,7.4vw,44px)}
+    .options{flex-direction:column;height:auto;flex:1 1 auto;min-height:0;max-width:560px}
+    .opt{flex:1 1 0;min-height:76px;font-size:clamp(19px,5.2vw,28px);border-radius:22px;padding:14px 18px}
+    .counter{bottom:calc(8px + env(safe-area-inset-bottom))}
+  }
+  @media (max-height:480px) and (orientation:landscape){
+    .q-title{font-size:clamp(20px,4.4vw,34px)}
+    .options{height:clamp(90px,34vh,160px)}
+    .opt{font-size:clamp(15px,2.4vw,22px);border-radius:16px;padding:8px}
+    #question{padding-bottom:28px}
+  }
+  @media (prefers-reduced-motion:reduce){.opt{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- ============ intro ============ -->
+<section id="intro" class="screen text-screen">
+  <div class="panel">
+    <h1>פתיחה</h1>
+    <p class="instr">לפניך משפטים המתארים מצבים שונים.<br>
+      בכל פעם, יש לדמיין שהמצב המתואר קורה לך ולבחור מבין שלוש האפשרויות את זו שנראית לך הסבירה ביותר באותו מצב.<br>
+      יש לענות בהתאם לרושם הראשוני שלך.<br>
+      אין תשובות נכונות או לא נכונות.</p>
+    <p style="font-size:clamp(15px,3.4vw,18px);color:var(--muted)">המטלה כוללת שמע – מומלץ להשתמש באוזניות או להפעיל את עוצמת הקול.</p>
+    <button id="startBtn" class="btn" type="button">התחל</button>
+  </div>
+</section>
+
+<!-- ============ blank (sound plays here) ============ -->
+<section id="blank" class="screen" aria-hidden="true"></section>
+
+<!-- ============ question ============ -->
+<section id="question" class="screen">
+  <div class="q-head">
+    <h2 id="qTitle" class="q-title"></h2>
+    <p id="qInstr" class="q-instr"></p>
+  </div>
+  <div id="options" class="options"></div>
+  <div id="counter" class="counter"></div>
+</section>
+
+<!-- ============ end ============ -->
+<section id="end" class="screen text-screen">
+  <div class="panel">
+    <h1>המטלה הסתיימה.<br>תודה רבה!</h1>
+    <p id="endStatus" class="status"></p>
+    <button id="retryBtn" class="btn secondary hidden" type="button">נסה לשלוח שוב</button>
+    <button id="csvBtn" class="btn secondary hidden" type="button" style="margin-top:12px">הורד את התשובות כקובץ</button>
+  </div>
+</section>
+
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script>
+"use strict";
+/* =====================================================================
+   הגדרות — את זה מעדכנים לפני העלאה
+   ===================================================================== */
+const CONFIG = {
+  // כתובת ה-Web App של Google Apps Script (ראו README). אם ריק — מצב ניסיון: לא נשלח כלום, ובסוף אפשר להוריד CSV.
+  SCRIPT_URL: "",
+  // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
+  AUDIO_PATTERN: "sounds/{n}.mp3",
+  BLANK_MS: 7000,       // מסך ריק + שמע
+  FADE_MS: 3000,        // fade בין שאלות
+  RANDOMIZE_OPTIONS: false,  // true = סדר התשובות על המסך יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
+  INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
+};
+
+/* ===================================================================== */
+const INSTRUCTION = "בחר בתרחיש שנראה לך הכי סביר:";
+// [שאלה, חיובי, ניטרלי, שלילי]
+const ITEMS = [
+  ["המנהל שלי מבקש לדבר איתי בסוף היום","הוא רוצה להגיד לי כל הכבוד","הוא רוצה להתעדכן במשימות שוטפות","הוא כועס עליי"],
+  ["חבר טוב לא עונה להודעה ששלחתי אתמול","הוא עוד מעט יחזור אליי","הוא עסוק ולא ראה את ההודעה","משהו קרה לו"],
+  ["שני אנשים מפסיקים לדבר כשאני נכנס לחדר","הם רוצים לשמוע מה יש לי להגיד","הם סיימו את השיחה","הם ריכלו עליי"],
+  ["קיבלתי הודעה מחבר: ״פנוי לשיחה?״","הוא רוצה לשתף אותי בחדשות משמחות","הוא סתם רוצה לדבר","הוא יבשר לי משהו רע"],
+  ["הזמינו אותי לפגישה בעבודה ואני לא יודע על מה הולכים לדבר","יציעו לי העלאה בשכר","ידברו על משימות שגרתיות","יעבירו עליי ביקורת"],
+  ["אני מרגיש פתאום כאב בטן","אני מתרגש","אני רעב","אני חולה"],
+  ["אני מבחין שהלב שלי פועם מהר","אני מצפה למשהו טוב","זה משהו שקורה לפעמים","צריך לבדוק את זה"],
+  ["אני שם לב שהנשימה שלי מהירה","אני נכנס לכושר","זה טבעי וקורה לפעמים","אני בחרדה"],
+  ["אני רועד קצת לפני אירוע חשוב","אני מתרגש ואני אצליח","אני בלחץ וזה טבעי","אני בלחץ והכל ישתבש לי"],
+  ["אני פתאום מזיע","יש מזג אוויר טוב היום","אני מגיב לחום בצורה טבעית","אני בלחץ"],
+  ["אני יושב בבית ושומע פתאום רעש מחוץ לחלון","חבר טוב הגיע לביקור בהפתעה","משהו נפל בחוץ","מישהו מנסה לפרוץ פנימה"],
+  ["אני הולך ברחוב ושומע צעדים מאחוריי","מישהו מנסה להחזיר לי חפץ שאיבדתי","מישהו במקרה הולך באותו כיוון כמוני","מישהו עוקב אחריי"],
+  ["אני שומע צלצול טלפון מאוחר בלילה","מישהו מתקשר לבשר חדשות טובות","מישהו התקשר בטעות","משהו קרה במשפחה"],
+  ["אני במקום הומה אדם ופתאום מרגיש מגע בכתף","חבר ראה אותי ובא להגיד שלום","מישהו נגע בי בטעות","מישהו ניסה לגנוב ממני"],
+  ["אני יושב בבית ומריח ריח שרוף","מישהו עושה על האש","מישהו שכח משהו בתנור","יש שריפה בבניין"],
+  ["אני יושב בבית ושומע רעש חזק מהרחוב","יש מסיבה ברחוב","משאית פרקה ציוד כבד","זו בטח פצצה"],
+  ["אני רואה אנשים רצים ברחוב","הגיע מישהו מפורסם","הם ממהרים","היה פיגוע"],
+  ["אני רואה אנשים מסתכלים לשמיים","יש שקיעה מדהימה","מטוס חולף מעליהם","הם רואים טיל"],
+  ["אני שומע רעש של מטוס באמצע הלילה","זה מטוס במסלול טיסה רגיל","זו טיסת אימון של הצבא","זה מטוס קרב בדרך לתקיפה"],
+  ["אני יושב בבית ושם לב שהרחוב שקט במיוחד","אנשים נהנים מערב רגוע בבית","יש פחות תנועה מהרגיל","אנשים מסתתרים כי משהו מסוכן קורה"]
+];
+const VALENCES = ["positive","neutral","negative"];
+const N = ITEMS.length;
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+function makeParticipantId(){
+  // מזהה אקראי אנונימי, נוצר בכל כניסה חדשה לשאלון
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const buf = new Uint8Array(10);
+  (window.crypto || window.msCrypto).getRandomValues(buf);
+  let s = ""; for (const b of buf) s += chars[b % chars.length];
+  return "P-" + s;
+}
+
+const screens = ["intro","blank","question","end"].map($);
+function hideAll(){ screens.forEach(s => { s.classList.remove("on","show","fade"); }); }
+
+async function showScreen(el, {fadeIn=false} = {}){
+  hideAll();
+  el.classList.add("on");
+  if (fadeIn){ el.classList.add("fade"); }
+  await raf2();
+  el.classList.add("show");
+}
+async function fadeOutTo(el){
+  // מסך נוכחי מתעמעם (FADE_MS) אל מסך הרקע
+  el.classList.add("fade");
+  document.documentElement.style.setProperty("--fade", CONFIG.FADE_MS + "ms");
+  el.classList.remove("show");
+  await sleep(CONFIG.FADE_MS);
+}
+
+/* ---------- audio ---------- */
+const audio = $("audio");
+function audioSrc(n){
+  return CONFIG.AUDIO_PATTERN.replace("{nn}", String(n).padStart(2,"0")).replace("{n}", String(n));
+}
+function playSound(n){
+  try{
+    audio.pause();
+    audio.src = audioSrc(n);
+    audio.currentTime = 0;
+    const p = audio.play();
+    if (p && p.catch) p.catch(()=>{});
+  }catch(e){}
+}
+function stopSound(){ try{ audio.pause(); }catch(e){} }
+
+/* ---------- state ---------- */
+let participantId = makeParticipantId();
+let responses = [];   // {n, choice, rt}
+let startedAt = 0;
+let lastPayload = null;
+
+/* ---------- trial ---------- */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+function renderQuestion(i){
+  const [title, ...texts] = ITEMS[i];
+  $("qTitle").textContent = title;
+  $("qInstr").textContent = (i < CONFIG.INSTRUCTION_ON_FIRST) ? INSTRUCTION : "";
+  $("counter").textContent = (i+1) + " / " + N;
+  let order = [0,1,2];
+  if (CONFIG.RANDOMIZE_OPTIONS) order = shuffle(order);
+  const box = $("options"); box.innerHTML = "";
+  const pos = [];
+  order.forEach(k => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "opt"; b.textContent = texts[k];
+    b.dataset.valence = VALENCES[k];
+    box.appendChild(b);
+    pos.push(VALENCES[k]);
+  });
+  return pos;
+}
+
+function waitForChoice(){
+  return new Promise(resolve => {
+    const t0 = performance.now();
+    const box = $("options");
+    function onPick(ev){
+      const btn = ev.target.closest(".opt");
+      if (!btn) return;
+      const rt = Math.round(performance.now() - t0);
+      box.removeEventListener("click", onPick);
+      btn.classList.add("picked");
+      resolve({choice: btn.dataset.valence, rt});
+    }
+    box.addEventListener("click", onPick);
+  });
+}
+
+async function runTask(){
+  startedAt = Date.now();
+  for (let i = 0; i < N; i++){
+    // מסך ריק + שמע
+    await showScreen($("blank"));
+    playSound(i+1);
+    await sleep(CONFIG.BLANK_MS);
+    stopSound();
+
+    // מסך השאלה
+    renderQuestion(i);
+    await showScreen($("question"));
+    const r = await waitForChoice();
+    responses.push({n:i+1, choice:r.choice, rt:r.rt});
+
+    // fade (3 שניות) למסך הריק של השאלה הבאה / למסך הסיום
+    await sleep(120);               // רגע קצר לראות את הבחירה
+    await fadeOutTo($("question"));
+  }
+  await showScreen($("end"), {fadeIn:true});
+  await finish();
+}
+
+/* ---------- data ---------- */
+function buildPayload(){
+  const row = {
+    participant_id: participantId,
+    timestamp: new Date().toISOString(),
+    device: matchMedia("(pointer:coarse)").matches ? "mobile" : "desktop",
+    total_sec: Math.round((Date.now() - startedAt)/1000)
+  };
+  let p=0, n=0, g=0;
+  responses.forEach(r => {
+    row["q"+r.n+"_choice"] = r.choice;
+    row["q"+r.n+"_rt_ms"] = r.rt;
+    if (r.choice==="positive") p++; else if (r.choice==="neutral") n++; else g++;
+  });
+  row.n_positive = p; row.n_neutral = n; row.n_negative = g;
+  return row;
+}
+
+function toCSV(row){
+  const keys = Object.keys(row);
+  return keys.join(",") + "\n" + keys.map(k => '"' + String(row[k]).replace(/"/g,'""') + '"').join(",") + "\n";
+}
+function downloadCSV(){
+  const blob = new Blob(["\ufeff"+toCSV(lastPayload)], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = lastPayload.participant_id + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+async function send(payload){
+  // text/plain + no-cors => בקשה "פשוטה" ללא preflight, עובד מול Google Apps Script מכל דפדפן/מובייל
+  await fetch(CONFIG.SCRIPT_URL, {
+    method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain;charset=utf-8"},
+    body: JSON.stringify(payload), keepalive:true
+  });
+}
+
+async function finish(){
+  lastPayload = buildPayload();
+  const st = $("endStatus");
+  if (!CONFIG.SCRIPT_URL){
+    st.textContent = "מצב ניסיון: התשובות לא נשלחו (לא הוגדרה כתובת שמירה).";
+    $("csvBtn").classList.remove("hidden");
+    return;
+  }
+  await trySend();
+}
+async function trySend(){
+  const st = $("endStatus");
+  $("retryBtn").classList.add("hidden"); $("csvBtn").classList.add("hidden");
+  st.textContent = "שומר תשובות…";
+  for (let a = 0; a < 3; a++){
+    try{
+      await send(lastPayload);
+      st.textContent = "התשובות נשמרו. אפשר לסגור את הדף.";
+      return;
+    }catch(e){ await sleep(1200); }
+  }
+  st.textContent = "לא הצלחנו לשמור את התשובות. בדוק חיבור לאינטרנט ונסה שוב.";
+  $("retryBtn").classList.remove("hidden");
+  $("csvBtn").classList.remove("hidden");
+}
+
+/* ---------- boot ---------- */
+$("retryBtn").addEventListener("click", trySend);
+$("csvBtn").addEventListener("click", downloadCSV);
+$("startBtn").addEventListener("click", () => {
+  // נגינה בתוך לחיצת המשתמש — פותחת את חסימת האודיו בדפדפני מובייל (iOS/Android)
+  try{ audio.src = audioSrc(1); const p = audio.play(); if (p && p.then) p.then(()=>audio.pause()).catch(()=>{}); }catch(e){}
+  $("startBtn").disabled = true;
+  runTask();
+}, {once:true});
+
+document.documentElement.style.setProperty("--fade", CONFIG.FADE_MS + "ms");
+showScreen($("intro"));
+</script>
+</body>
+</html>
