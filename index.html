@@ -146,7 +146,7 @@ const CONFIG = {
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHAFZWybKuduzpErl7aKzgC05m81tHAedVpjHe5XhwaxR_EA08hvKQsWNqViPny4QC/exec",
   // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
   AUDIO_PATTERN: "sounds/{n}.mp3",
-  BLANK_MS: 7000,       // מסך "נא להאזין לשמע" + שמע
+  GAP_MS: 7000,         // הזמן הכולל בין לחיצה על תשובה להצגת השאלה הבאה (כולל ה-fade). השמע מתחיל עם תחילת ה-fade
   FADE_MS: 3000,        // fade בין שאלות
   RANDOMIZE_OPTIONS: false,  // true = סדר התשובות על המסך יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
   INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
@@ -200,9 +200,7 @@ function hideAll(){ screens.forEach(s => { s.classList.remove("on","show","fade"
 // מציג מסך מיד (בלי אנימציה)
 async function showScreen(el){
   hideAll();
-  el.classList.add("on");
-  await raf2();
-  el.classList.add("show");
+  el.classList.add("on","show");   // בלי אנימציה, מוצג מיד
 }
 // המסך הנוכחי מתעמעם (FADE_MS) והמסך הבא כבר ממתין מתחתיו
 async function fadeTo(cur, next){
@@ -281,24 +279,29 @@ function waitForChoice(){
   });
 }
 
+const untilMs = t => sleep(Math.max(0, t - performance.now()));
+
 async function runTask(){
   startedAt = Date.now();
+  let t0 = performance.now();                 // רגע תחילת המעבר (לחיצה על "התחל" / על תשובה)
+  playSound(1);                               // השמע מתחיל יחד עם ה-fade
+  await fadeTo($("intro"), $("blank"));
   for (let i = 0; i < N; i++){
-    // מסך "נא להאזין לשמע" (fade מהמסך הקודם) ואז שמע
-    if (i === 0) await fadeTo($("intro"), $("blank")); else await fadeTo($("question"), $("blank"));
-    playSound(i+1);
-    await sleep(CONFIG.BLANK_MS);
+    renderQuestion(i);                        // המסך מוכן מראש, מוצג בדיוק בתום GAP_MS
+    await untilMs(t0 + CONFIG.GAP_MS);
     stopSound();
-
-    // מסך השאלה
-    renderQuestion(i);
     await showScreen($("question"));
     const r = await waitForChoice();
+    t0 = performance.now();                   // רגע הלחיצה
     responses.push({n:i+1, choice:r.choice, rt:r.rt});
 
-    await sleep(120);               // רגע קצר לראות את הבחירה
+    if (i < N-1){
+      playSound(i+2);                         // השמע של השאלה הבאה מתחיל כבר ב-fade
+      await fadeTo($("question"), $("blank"));
+    } else {
+      await fadeTo($("question"), $("end"));
+    }
   }
-  await fadeTo($("question"), $("end"));
   await finish();
 }
 
