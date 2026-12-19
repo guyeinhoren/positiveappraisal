@@ -20,6 +20,7 @@
     background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
     -webkit-user-select:none;user-select:none;touch-action:manipulation}
   .screen{position:fixed;inset:0;display:none;opacity:0;z-index:1;
+    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
     height:100vh;height:100dvh;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   .screen.on{display:flex}
@@ -146,7 +147,9 @@ const CONFIG = {
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHAFZWybKuduzpErl7aKzgC05m81tHAedVpjHe5XhwaxR_EA08hvKQsWNqViPny4QC/exec",
   // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
   AUDIO_PATTERN: "sounds/{n}.mp3",
-  GAP_MS: 7000,         // הזמן הכולל בין לחיצה על תשובה להצגת השאלה הבאה (כולל ה-fade). השמע מתחיל עם תחילת ה-fade
+  LISTEN_MS: 5000,      // מרגע הלחיצה (ותחילת השמע וה-fade) ועד הצגת השאלה הבאה
+  SOUND_MS: 7000,       // משך השמע הכולל מרגע הלחיצה (ההמשך, אחרי הצגת השאלה, ממשיך לנגן)
+  SOUND_FADEOUT_MS: 500,// fade out של השמע עצמו בסופו
   FADE_MS: 3000,        // fade בין שאלות
   RANDOMIZE_OPTIONS: false,  // true = סדר התשובות על המסך יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
   INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
@@ -202,16 +205,16 @@ async function showScreen(el){
   hideAll();
   el.classList.add("on","show");   // בלי אנימציה, מוצג מיד
 }
-// המסך הנוכחי מתעמעם (FADE_MS) והמסך הבא כבר ממתין מתחתיו
+// המסך הבא עושה fade in (FADE_MS) מעל המסך הנוכחי, ואז הנוכחי יורד
 async function fadeTo(cur, next){
   hideAll();
-  next.classList.add("on","show");
-  cur.classList.add("on","show","top");
+  cur.classList.add("on","show");
+  next.classList.add("on","top","fade");
   await raf2();
-  cur.classList.add("fade");
-  cur.classList.remove("show");
+  next.classList.add("show");
   await sleep(CONFIG.FADE_MS);
-  cur.classList.remove("on","fade","top");
+  cur.classList.remove("on","show");
+  next.classList.remove("top","fade");
 }
 
 /* ---------- audio ---------- */
@@ -224,16 +227,39 @@ const DEBUG = /[?&]debug/.test(location.search);
 const dbg = msg => { if (DEBUG){ const d=$("dbg"); d.classList.remove("hidden"); d.textContent = msg; console.log("[audio]", msg); } };
 audio.addEventListener("error", () => { const c = audio.error ? audio.error.code : "?"; dbg("שגיאת שמע (code " + c + ") – הקובץ לא נמצא או לא נתמך: " + audio.getAttribute("src")); });
 audio.addEventListener("playing", () => dbg("מנגן: " + audio.getAttribute("src")));
+let gainNode = null, soundTimers = [], fadeRaf = 0;
+function clearSoundTimers(){ soundTimers.forEach(clearTimeout); soundTimers = []; cancelAnimationFrame(fadeRaf); }
+function setVol(v){
+  if (gainNode) gainNode.gain.value = v; else audio.volume = v;
+}
+function fadeOutSound(ms){
+  if (gainNode){
+    const g = gainNode.gain, t = gainNode.context.currentTime;
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + ms/1000);
+    return;
+  }
+  const t0 = performance.now(), v0 = audio.volume;
+  (function step(){
+    const k = Math.min(1, (performance.now()-t0)/ms);
+    audio.volume = v0 * (1-k);
+    if (k < 1) fadeRaf = requestAnimationFrame(step);
+  })();
+}
 function playSound(n){
   try{
+    clearSoundTimers();
     audio.pause();
+    setVol(1);
     audio.src = audioSrc(n);
     audio.load();
     const p = audio.play();
     if (p && p.catch) p.catch(e => dbg("הדפדפן חסם ניגון: " + e.name + " – " + audio.getAttribute("src")));
+    // השמע נגמר SOUND_MS אחרי תחילתו, עם fade out קצר בסוף
+    soundTimers.push(setTimeout(() => fadeOutSound(CONFIG.SOUND_FADEOUT_MS), Math.max(0, CONFIG.SOUND_MS - CONFIG.SOUND_FADEOUT_MS)));
+    soundTimers.push(setTimeout(() => { audio.pause(); }, CONFIG.SOUND_MS));
   }catch(e){ dbg("שגיאה: " + e); }
 }
-function stopSound(){ try{ audio.pause(); }catch(e){} }
+function stopSound(){ try{ clearSoundTimers(); audio.pause(); }catch(e){} }
 
 /* ---------- state ---------- */
 let participantId = makeParticipantId();
@@ -284,21 +310,21 @@ const untilMs = t => sleep(Math.max(0, t - performance.now()));
 async function runTask(){
   startedAt = Date.now();
   let t0 = performance.now();                 // רגע תחילת המעבר (לחיצה על "התחל" / על תשובה)
-  playSound(1);                               // השמע מתחיל יחד עם ה-fade
+  playSound(1);                               // השמע מתחיל יחד עם ה-fade in של מסך ההאזנה
   await fadeTo($("intro"), $("blank"));
   for (let i = 0; i < N; i++){
-    renderQuestion(i);                        // המסך מוכן מראש, מוצג בדיוק בתום GAP_MS
-    await untilMs(t0 + CONFIG.GAP_MS);
-    stopSound();
+    renderQuestion(i);
+    await untilMs(t0 + CONFIG.LISTEN_MS);     // השאלה מופיעה LISTEN_MS אחרי תחילת השמע; השמע ממשיך עד SOUND_MS
     await showScreen($("question"));
     const r = await waitForChoice();
-    t0 = performance.now();                   // רגע הלחיצה
+    t0 = performance.now();
     responses.push({n:i+1, choice:r.choice, rt:r.rt});
 
     if (i < N-1){
-      playSound(i+2);                         // השמע של השאלה הבאה מתחיל כבר ב-fade
+      playSound(i+2);
       await fadeTo($("question"), $("blank"));
     } else {
+      stopSound();
       await fadeTo($("question"), $("end"));
     }
   }
@@ -373,6 +399,15 @@ $("retryBtn").addEventListener("click", trySend);
 $("csvBtn").addEventListener("click", downloadCSV);
 $("startBtn").addEventListener("click", () => {
   // נגינה בתוך לחיצת המשתמש — פותחת את חסימת האודיו בדפדפני מובייל (iOS/Android)
+  try{
+    audio.volume = 0.5;
+    if (audio.volume !== 0.5 || window.__forceGain){      // iOS: אי אפשר לשלוט בעוצמה דרך האלמנט – משתמשים ב-Web Audio
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AC(); ctx.resume();
+      gainNode = ctx.createGain();
+      ctx.createMediaElementSource(audio).connect(gainNode); gainNode.connect(ctx.destination);
+    } else audio.volume = 1;
+  }catch(e){ gainNode = null; }
   try{ audio.src = SILENT; const p = audio.play(); if (p && p.catch) p.catch(()=>{}); }catch(e){}
   $("startBtn").disabled = true;
   runTask();
