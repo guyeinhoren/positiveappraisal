@@ -12,15 +12,15 @@
   :root{
     --ink:#0f172a; --ink-soft:#1e293b; --muted:#64748b;
     --card-border:#b6ccef; --card-hover:#8fb0e6; --accent:#2f5fd0;
-    --fade:3s;
+    --fade:3s; --opt-fade:2s;
+    --bg:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;
     font-family:"Heebo","Assistant","Arial Hebrew",Arial,sans-serif;color:var(--ink);
-    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
+    background:var(--bg);
     -webkit-user-select:none;user-select:none;touch-action:manipulation}
-  .screen{position:fixed;inset:0;display:none;opacity:0;z-index:1;
-    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%);
+  .screen{position:fixed;inset:0;display:none;opacity:0;z-index:1;background:var(--bg);
     height:100vh;height:100dvh;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   .screen.on{display:flex}
@@ -31,7 +31,7 @@
   /* ---------- text screens (intro / end) ---------- */
   .text-screen{align-items:center;justify-content:center;padding:24px;overflow-y:auto}
   .panel{max-width:640px;width:100%;margin:auto;text-align:center}
-  .panel h1{font-size:clamp(28px,6vw,44px);font-weight:800;margin:0 0 24px}
+  .panel h1{font-size:clamp(28px,6vw,44px);font-weight:800;margin:0 0 24px;line-height:1.3}
   .panel p{font-size:clamp(18px,4.2vw,24px);line-height:1.7;margin:0 0 12px;color:var(--ink-soft)}
   .panel .instr{margin:24px 0 32px}
   .btn{font:inherit;font-weight:700;font-size:clamp(20px,4.5vw,26px);color:#fff;background:var(--accent);
@@ -39,18 +39,14 @@
     box-shadow:0 6px 18px rgba(47,95,208,.28)}
   .btn:active{transform:translateY(1px)}
   .btn.secondary{background:#fff;color:var(--accent);border:2px solid var(--card-border);box-shadow:none;font-size:18px;padding:12px 28px;min-height:48px}
-  .status{margin-top:20px;font-size:15px;color:var(--muted);min-height:22px}
+  .status{margin-top:20px;font-size:clamp(16px,3.6vw,20px);color:var(--muted)}
   .hidden{display:none!important}
+  .spinner{width:34px;height:34px;margin:22px auto 0;border:4px solid #c9d8f5;border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .warn{color:#b42318;font-weight:800}
 
-  /* ---------- listening screen (במקום המסך הריק) ---------- */
-  #blank{flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,2vh,22px);
-    background:linear-gradient(180deg,#dbe6ff 0%,#eaf0ff 60%,#eef3ff 100%)}
-  #blank svg{width:clamp(64px,11vw,110px);height:auto;color:#1a1d26}
-  #blank .listen-text{font-size:clamp(24px,3.2vw,44px);font-weight:300;color:var(--ink-soft)}
-  #dbg{position:absolute;bottom:8px;left:8px;direction:ltr;font:12px/1.4 monospace;color:#b00;max-width:90vw;word-break:break-all}
-
-  /* ---------- question screen ---------- */
-  #question{flex-direction:column;align-items:center;justify-content:flex-end;
+  /* ---------- question screens ---------- */
+  .qscreen{flex-direction:column;align-items:center;justify-content:flex-end;
     padding-left:clamp(12px,5vw,70px);padding-right:clamp(12px,5vw,70px);
     padding-bottom:clamp(28px,6vh,60px);gap:clamp(12px,2.5vh,28px)}
   .q-head{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:0;padding-top:12px}
@@ -59,6 +55,9 @@
   .q-instr{margin:clamp(14px,3vh,34px) 0 0;font-size:clamp(17px,2.4vw,28px);font-weight:300;text-align:center;color:var(--ink-soft)}
   .q-instr:empty{display:none}
   .options{display:flex;flex-direction:row;gap:clamp(12px,2vw,26px);width:100%;max-width:1250px;height:clamp(200px,38vh,390px)}
+  /* תשובות שעדיין לא הופיעו: תופסות מקום אבל שקופות ולא לחיצות */
+  .options.pending{opacity:0;pointer-events:none}
+  .options.reveal{opacity:1;transition:opacity var(--opt-fade) ease}
   .opt{flex:1 1 0;display:flex;align-items:center;justify-content:center;text-align:center;
     font:inherit;font-weight:400;color:var(--ink-soft);
     font-size:clamp(20px,2.6vw,38px);line-height:1.35;
@@ -68,10 +67,11 @@
   .opt:active,.opt.picked{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,95,208,.18);transform:scale(.99)}
   .counter{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));right:calc(18px + env(safe-area-inset-right));
     font-size:15px;color:var(--muted);direction:ltr;font-variant-numeric:tabular-nums}
+  #dbg{position:fixed;z-index:9;bottom:8px;left:8px;direction:ltr;font:12px/1.4 monospace;color:#b00;max-width:90vw;word-break:break-all}
 
   /* ---------- mobile / narrow / portrait ---------- */
   @media (max-width:760px), (max-aspect-ratio:1/1){
-    #question{justify-content:flex-end;padding-top:clamp(20px,5vh,48px);padding-bottom:48px;gap:clamp(10px,2vh,20px);overflow-y:auto}
+    .qscreen{justify-content:flex-end;padding-top:clamp(20px,5vh,48px);padding-bottom:48px;gap:clamp(10px,2vh,20px);overflow-y:auto}
     .q-head{flex:1 1 auto;justify-content:center;padding:clamp(28px,8vh,90px) 0}
     .q-title{font-size:clamp(28px,8vw,46px);line-height:1.3}
     .q-instr{font-size:clamp(17px,4.6vw,22px)}
@@ -83,7 +83,7 @@
     .q-title{font-size:clamp(20px,4.4vw,34px)}
     .options{height:clamp(90px,34vh,160px)}
     .opt{font-size:clamp(15px,2.4vw,22px);border-radius:16px;padding:8px}
-    #question{padding-bottom:28px}
+    .qscreen{padding-bottom:28px}
   }
   @media (prefers-reduced-motion:reduce){.opt{transition:none}}
 </style>
@@ -103,55 +103,61 @@
   </div>
 </section>
 
-<!-- ============ blank (sound plays here) ============ -->
-<section id="blank" class="screen" role="status" aria-live="polite">
-  <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M24 44C24 26 36 17 47 17C60 17 68 27 68 40C68 52 59 57 54 65C50 72 50 80 44 85C38 89 30 86 29 79"/>
-    <circle cx="46" cy="40" r="5.5" fill="currentColor" stroke="none"/>
-    <path d="M78 30C84 38 84 52 78 60"/>
-    <path d="M89 20C99 33 99 57 89 70"/>
-  </svg>
-  <div class="listen-text">נא להאזין לשמע</div>
-  <div id="dbg" class="hidden"></div>
+<!-- ============ question screens (שני מסכים לסירוגין, כדי לעשות crossfade בין שאלות) ============ -->
+<section id="qA" class="screen qscreen">
+  <div class="q-head"><h2 class="q-title"></h2><p class="q-instr"></p></div>
+  <div class="options"></div>
+  <div class="counter"></div>
 </section>
-
-<!-- ============ question ============ -->
-<section id="question" class="screen">
-  <div class="q-head">
-    <h2 id="qTitle" class="q-title"></h2>
-    <p id="qInstr" class="q-instr"></p>
-  </div>
-  <div id="options" class="options"></div>
-  <div id="counter" class="counter"></div>
+<section id="qB" class="screen qscreen">
+  <div class="q-head"><h2 class="q-title"></h2><p class="q-instr"></p></div>
+  <div class="options"></div>
+  <div class="counter"></div>
 </section>
 
 <!-- ============ end ============ -->
 <section id="end" class="screen text-screen">
   <div class="panel">
-    <h1>המטלה הסתיימה.<br>תודה רבה!</h1>
-    <p id="endStatus" class="status"></p>
-    <button id="retryBtn" class="btn secondary hidden" type="button">נסה לשלוח שוב</button>
-    <button id="csvBtn" class="btn secondary hidden" type="button" style="margin-top:12px">הורד את התשובות כקובץ</button>
+    <div id="endSaving">
+      <h1 class="warn">נא לא לסגור את החלון!<br>שומר את התשובות שלך...</h1>
+      <div class="spinner" aria-hidden="true"></div>
+    </div>
+    <div id="endError" class="hidden">
+      <h1 class="warn">נא לא לסגור את החלון!</h1>
+      <p>לא הצלחנו לשמור את התשובות. בדוק חיבור לאינטרנט ונסה שוב.</p>
+      <button id="retryBtn" class="btn" type="button">נסה לשלוח שוב</button><br>
+      <button id="csvBtn" class="btn secondary" type="button" style="margin-top:14px">הורד את התשובות כקובץ</button>
+    </div>
+    <div id="endDone" class="hidden">
+      <h1>המטלה הסתיימה.<br>תודה רבה!</h1>
+      <p id="demoNote" class="status hidden">מצב ניסיון: התשובות לא נשלחו (לא הוגדרה כתובת שמירה).</p>
+      <button id="csvBtn2" class="btn secondary hidden" type="button" style="margin-top:14px">הורד את התשובות כקובץ</button>
+    </div>
   </div>
 </section>
 
 <audio id="audio" preload="auto" playsinline></audio>
+<div id="dbg" class="hidden"></div>
 
 <script>
 "use strict";
 /* =====================================================================
-   הגדרות — את זה מעדכנים לפני העלאה
+   הגדרות
    ===================================================================== */
 const CONFIG = {
   // כתובת ה-Web App של Google Apps Script (ראו README). אם ריק — מצב ניסיון: לא נשלח כלום, ובסוף אפשר להוריד CSV.
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHAFZWybKuduzpErl7aKzgC05m81tHAedVpjHe5XhwaxR_EA08hvKQsWNqViPny4QC/exec",
   // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
   AUDIO_PATTERN: "sounds/{n}.mp3",
-  LISTEN_MS: 5000,      // מרגע הלחיצה (ותחילת השמע וה-fade) ועד הצגת השאלה הבאה
-  SOUND_MS: 7000,       // משך השמע הכולל מרגע הלחיצה (ההמשך, אחרי הצגת השאלה, ממשיך לנגן)
-  SOUND_FADEOUT_MS: 500,// fade out של השמע עצמו בסופו
-  FADE_MS: 3000,        // fade בין שאלות
-  RANDOMIZE_OPTIONS: false,  // true = סדר התשובות על המסך יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
+  // מספרי השאלות שיש להן קובץ שמע. לשאלות אחרות: אין שמע ואין השהיה, והתשובות מופיעות מיד עם השאלה.
+  // (כשמוסיפים קובץ שמע לשאלה – מוסיפים כאן את המספר שלה)
+  SOUND_QUESTIONS: [1],
+  SOUND_MS: 5000,        // משך השמע על גבי השאלה (בלבד, בלי תשובות)
+  SOUND_FADEOUT_MS: 500, // fade out של השמע עצמו בסופו
+  OPTIONS_DELAY_MS: 5000,// אחרי כמה זמן מתחילת השמע התשובות מתחילות להופיע
+  OPTIONS_FADE_MS: 2000, // משך ה-fade in של התשובות
+  FADE_MS: 3000,         // fade בין שאלות
+  RANDOMIZE_OPTIONS: false,  // true = סדר התשובות יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
   INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
 };
 
@@ -187,6 +193,8 @@ const N = ITEMS.length;
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const raf2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+const untilMs = t => sleep(Math.max(0, t - performance.now()));
+const hasSound = n => CONFIG.SOUND_QUESTIONS.includes(n);
 
 function makeParticipantId(){
   // מזהה אקראי אנונימי, נוצר בכל כניסה חדשה לשאלון
@@ -197,14 +205,9 @@ function makeParticipantId(){
   return "P-" + s;
 }
 
-const screens = ["intro","blank","question","end"].map($);
-function hideAll(){ screens.forEach(s => { s.classList.remove("on","show","fade","top"); }); }
+const screens = ["intro","qA","qB","end"].map($);
+function hideAll(){ screens.forEach(s => s.classList.remove("on","show","fade","top")); }
 
-// מציג מסך מיד (בלי אנימציה)
-async function showScreen(el){
-  hideAll();
-  el.classList.add("on","show");   // בלי אנימציה, מוצג מיד
-}
 // המסך הבא עושה fade in (FADE_MS) מעל המסך הנוכחי, ואז הנוכחי יורד
 async function fadeTo(cur, next){
   hideAll();
@@ -219,19 +222,17 @@ async function fadeTo(cur, next){
 
 /* ---------- audio ---------- */
 const audio = $("audio");
-function audioSrc(n){
-  return CONFIG.AUDIO_PATTERN.replace("{nn}", String(n).padStart(2,"0")).replace("{n}", String(n));
-}
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const DEBUG = /[?&]debug/.test(location.search);
 const dbg = msg => { if (DEBUG){ const d=$("dbg"); d.classList.remove("hidden"); d.textContent = msg; console.log("[audio]", msg); } };
 audio.addEventListener("error", () => { const c = audio.error ? audio.error.code : "?"; dbg("שגיאת שמע (code " + c + ") – הקובץ לא נמצא או לא נתמך: " + audio.getAttribute("src")); });
 audio.addEventListener("playing", () => dbg("מנגן: " + audio.getAttribute("src")));
+function audioSrc(n){
+  return CONFIG.AUDIO_PATTERN.replace("{nn}", String(n).padStart(2,"0")).replace("{n}", String(n));
+}
 let gainNode = null, soundTimers = [], fadeRaf = 0;
 function clearSoundTimers(){ soundTimers.forEach(clearTimeout); soundTimers = []; cancelAnimationFrame(fadeRaf); }
-function setVol(v){
-  if (gainNode) gainNode.gain.value = v; else audio.volume = v;
-}
+function setVol(v){ if (gainNode) gainNode.gain.value = v; else audio.volume = v; }
 function fadeOutSound(ms){
   if (gainNode){
     const g = gainNode.gain, t = gainNode.context.currentTime;
@@ -270,64 +271,73 @@ let lastPayload = null;
 /* ---------- trial ---------- */
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 
-function renderQuestion(i){
+// ממלא מסך שאלה. אם יש שמע – התשובות "ממתינות" (שקופות) עד שיגיע זמנן.
+function renderQuestion(scr, i){
   const [title, ...texts] = ITEMS[i];
-  $("qTitle").textContent = title;
-  $("qInstr").textContent = (i < CONFIG.INSTRUCTION_ON_FIRST) ? INSTRUCTION : "";
-  $("counter").textContent = (i+1) + " / " + N;
+  scr.querySelector(".q-title").textContent = title;
+  scr.querySelector(".q-instr").textContent = (i < CONFIG.INSTRUCTION_ON_FIRST) ? INSTRUCTION : "";
+  scr.querySelector(".counter").textContent = (i+1) + " / " + N;
   let order = [0,1,2];
   if (CONFIG.RANDOMIZE_OPTIONS) order = shuffle(order);
-  const box = $("options"); box.innerHTML = "";
-  const pos = [];
+  const box = scr.querySelector(".options");
+  box.innerHTML = "";
+  box.classList.remove("reveal");
+  box.classList.add("pending");      // תמיד לא לחיץ עד שמסך השאלה מוצג במלואו / עד שהתשובות מופיעות
   order.forEach(k => {
     const b = document.createElement("button");
     b.type = "button"; b.className = "opt"; b.textContent = texts[k];
     b.dataset.valence = VALENCES[k];
     box.appendChild(b);
-    pos.push(VALENCES[k]);
   });
-  return pos;
 }
 
-function waitForChoice(){
+function waitForChoice(scr){
   return new Promise(resolve => {
     const t0 = performance.now();
-    const box = $("options");
+    const box = scr.querySelector(".options");
     function onPick(ev){
       const btn = ev.target.closest(".opt");
       if (!btn) return;
       const rt = Math.round(performance.now() - t0);
       box.removeEventListener("click", onPick);
+      box.style.pointerEvents = "none";
       btn.classList.add("picked");
       resolve({choice: btn.dataset.valence, rt});
     }
+    box.style.pointerEvents = "";
     box.addEventListener("click", onPick);
   });
 }
 
-const untilMs = t => sleep(Math.max(0, t - performance.now()));
-
 async function runTask(){
   startedAt = Date.now();
-  let t0 = performance.now();                 // רגע תחילת המעבר (לחיצה על "התחל" / על תשובה)
-  playSound(1);                               // השמע מתחיל יחד עם ה-fade in של מסך ההאזנה
-  await fadeTo($("intro"), $("blank"));
+  let cur = $("intro");
+  const qs = [$("qA"), $("qB")];
   for (let i = 0; i < N; i++){
-    renderQuestion(i);
-    await untilMs(t0 + CONFIG.LISTEN_MS);     // השאלה מופיעה LISTEN_MS אחרי תחילת השמע; השמע ממשיך עד SOUND_MS
-    await showScreen($("question"));
-    const r = await waitForChoice();
-    t0 = performance.now();
-    responses.push({n:i+1, choice:r.choice, rt:r.rt});
+    const n = i + 1, scr = qs[i % 2], box = scr.querySelector(".options");
+    renderQuestion(scr, i);
+    const withSound = hasSound(n);
+    const tStart = performance.now();
+    if (withSound) playSound(n); else stopSound();   // השמע מתחיל יחד עם ה-fade in של השאלה
+    // אין שמע – אין השהיה: התשובות מופיעות יחד עם השאלה (לחיצות רק אחרי שה-fade הסתיים)
+    if (!withSound){ box.classList.remove("pending"); box.style.pointerEvents = "none"; }
+    await fadeTo(cur, scr);
 
-    if (i < N-1){
-      playSound(i+2);
-      await fadeTo($("question"), $("blank"));
+    if (withSound){
+      // השמע מתנגן על גבי השאלה בלבד, ואחרי OPTIONS_DELAY_MS התשובות נכנסות ב-fade in
+      await untilMs(tStart + CONFIG.OPTIONS_DELAY_MS);
+      document.documentElement.style.setProperty("--opt-fade", CONFIG.OPTIONS_FADE_MS + "ms");
+      box.classList.remove("pending"); box.classList.add("reveal");
+      box.style.pointerEvents = "none";
+      await raf2();
     } else {
-      stopSound();
-      await fadeTo($("question"), $("end"));
     }
+    const choice = await waitForChoice(scr);
+    responses.push({n, choice: choice.choice, rt: choice.rt});
+    cur = scr;
   }
+  stopSound();
+  await fadeTo(cur, $("end"));
   await finish();
 }
 
@@ -368,35 +378,35 @@ async function send(payload){
   });
 }
 
+function endState(which){
+  ["endSaving","endError","endDone"].forEach(id => $(id).classList.toggle("hidden", id !== which));
+}
+
 async function finish(){
   lastPayload = buildPayload();
-  const st = $("endStatus");
   if (!CONFIG.SCRIPT_URL){
-    st.textContent = "מצב ניסיון: התשובות לא נשלחו (לא הוגדרה כתובת שמירה).";
-    $("csvBtn").classList.remove("hidden");
+    endState("endDone");
+    $("demoNote").classList.remove("hidden"); $("csvBtn2").classList.remove("hidden");
     return;
   }
   await trySend();
 }
 async function trySend(){
-  const st = $("endStatus");
-  $("retryBtn").classList.add("hidden"); $("csvBtn").classList.add("hidden");
-  st.textContent = "שומר תשובות…";
+  endState("endSaving");                       // "נא לא לסגור את החלון! שומר את התשובות שלך..."
   for (let a = 0; a < 3; a++){
     try{
       await send(lastPayload);
-      st.textContent = "התשובות נשמרו. אפשר לסגור את הדף.";
+      endState("endDone");                     // ורק אז הודעת התודה
       return;
     }catch(e){ await sleep(1200); }
   }
-  st.textContent = "לא הצלחנו לשמור את התשובות. בדוק חיבור לאינטרנט ונסה שוב.";
-  $("retryBtn").classList.remove("hidden");
-  $("csvBtn").classList.remove("hidden");
+  endState("endError");
 }
 
 /* ---------- boot ---------- */
 $("retryBtn").addEventListener("click", trySend);
 $("csvBtn").addEventListener("click", downloadCSV);
+$("csvBtn2").addEventListener("click", downloadCSV);
 $("startBtn").addEventListener("click", () => {
   // נגינה בתוך לחיצת המשתמש — פותחת את חסימת האודיו בדפדפני מובייל (iOS/Android)
   try{
@@ -414,7 +424,8 @@ $("startBtn").addEventListener("click", () => {
 }, {once:true});
 
 document.documentElement.style.setProperty("--fade", CONFIG.FADE_MS + "ms");
-showScreen($("intro"));
+document.documentElement.style.setProperty("--opt-fade", CONFIG.OPTIONS_FADE_MS + "ms");
+hideAll(); $("intro").classList.add("on","show");
 </script>
 </body>
 </html>
