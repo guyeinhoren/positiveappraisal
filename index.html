@@ -156,8 +156,8 @@ const CONFIG = {
   SOUND_FADEOUT_MS: 500, // fade out של השמע עצמו בסופו
   OPTIONS_DELAY_MS: 5000,// אחרי כמה זמן מתחילת השמע התשובות מתחילות להופיע
   OPTIONS_FADE_MS: 2000, // משך ה-fade in של התשובות
-  FADE_MS: 3000,         // fade בין שאלות
-  RANDOMIZE_OPTIONS: false,  // true = סדר התשובות יוגרל בכל שאלה (הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל)
+  FADE_MS: 0,            // fade בין שאלות במילישניות. 0 = קאט (בלי fade)
+  RANDOMIZE_OPTIONS: true,   // true = סדר התשובות מוגרל בכל שאלה. false = הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל
   INSTRUCTION_ON_FIRST: 2    // בכמה השאלות הראשונות מוצגת ההוראה
 };
 
@@ -211,6 +211,10 @@ function hideAll(){ screens.forEach(s => s.classList.remove("on","show","fade","
 // המסך הבא עושה fade in (FADE_MS) מעל המסך הנוכחי, ואז הנוכחי יורד
 async function fadeTo(cur, next){
   hideAll();
+  if (CONFIG.FADE_MS <= 0){                    // קאט: המסך הבא מוצג מיד
+    next.classList.add("on","show");
+    return;
+  }
   cur.classList.add("on","show");
   next.classList.add("on","top","fade");
   await raf2();
@@ -289,6 +293,7 @@ function renderQuestion(scr, i){
     b.dataset.valence = VALENCES[k];
     box.appendChild(b);
   });
+  return order.map(k => VALENCES[k]);   // הסדר שבו הוצגו התשובות (מימין לשמאל)
 }
 
 function waitForChoice(scr){
@@ -315,7 +320,7 @@ async function runTask(){
   const qs = [$("qA"), $("qB")];
   for (let i = 0; i < N; i++){
     const n = i + 1, scr = qs[i % 2], box = scr.querySelector(".options");
-    renderQuestion(scr, i);
+    const shown = renderQuestion(scr, i);
     const withSound = hasSound(n);
     const tStart = performance.now();
     if (withSound) playSound(n); else stopSound();   // השמע מתחיל יחד עם ה-fade in של השאלה
@@ -333,7 +338,7 @@ async function runTask(){
     } else {
     }
     const choice = await waitForChoice(scr);
-    responses.push({n, choice: choice.choice, rt: choice.rt});
+    responses.push({n, choice: choice.choice, rt: choice.rt, order: shown.map(v => ({positive:"P", neutral:"N", negative:"G"})[v]).join("")});
     cur = scr;
   }
   stopSound();
@@ -353,6 +358,7 @@ function buildPayload(){
   responses.forEach(r => {
     row["q"+r.n+"_choice"] = r.choice;
     row["q"+r.n+"_rt_ms"] = r.rt;
+    row["q"+r.n+"_order"] = r.order;      // סדר ההצגה מימין לשמאל: P=חיובי, N=ניטרלי, G=שלילי (למשל NPG)
     if (r.choice==="positive") p++; else if (r.choice==="neutral") n++; else g++;
   });
   row.n_positive = p; row.n_neutral = n; row.n_negative = g;
