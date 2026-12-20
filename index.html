@@ -149,12 +149,12 @@ const CONFIG = {
   SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHAFZWybKuduzpErl7aKzgC05m81tHAedVpjHe5XhwaxR_EA08hvKQsWNqViPny4QC/exec",
   // תבנית שם קובץ השמע של כל שאלה. {n} = מספר שאלה (1..20). אפשר גם "{nn}" למספר עם אפס מוביל (01..20).
   AUDIO_PATTERN: "sounds/{n}.mp3",
-  // מספרי השאלות שיש להן קובץ שמע. לשאלות אחרות: אין שמע ואין השהיה, והתשובות מופיעות מיד עם השאלה.
+  // מספרי השאלות שיש להן קובץ שמע (בשאר השאלות אין שמע).
   // (כשמוסיפים קובץ שמע לשאלה – מוסיפים כאן את המספר שלה)
   SOUND_QUESTIONS: [1],
-  SOUND_MS: 5000,        // משך השמע על גבי השאלה (בלבד, בלי תשובות)
+  SOUND_MS: 5000,        // משך השמע (בשאלות עם שמע)
   SOUND_FADEOUT_MS: 500, // fade out של השמע עצמו בסופו
-  OPTIONS_DELAY_MS: 5000,// אחרי כמה זמן מתחילת השמע התשובות מתחילות להופיע
+  OPTIONS_DELAY_MS: 2000,// בכל השאלות: אחרי כמה זמן מהצגת השאלה התשובות מתחילות להופיע
   OPTIONS_FADE_MS: 2000, // משך ה-fade in של התשובות
   FADE_MS: 0,            // fade בין שאלות במילישניות. 0 = קאט (בלי fade)
   RANDOMIZE_OPTIONS: true,   // true = סדר התשובות מוגרל בכל שאלה. false = הסדר המקורי: חיובי / ניטרלי / שלילי מימין לשמאל
@@ -321,22 +321,15 @@ async function runTask(){
   for (let i = 0; i < N; i++){
     const n = i + 1, scr = qs[i % 2], box = scr.querySelector(".options");
     const shown = renderQuestion(scr, i);
-    const withSound = hasSound(n);
     const tStart = performance.now();
-    if (withSound) playSound(n); else stopSound();   // השמע מתחיל יחד עם ה-fade in של השאלה
-    // אין שמע – אין השהיה: התשובות מופיעות יחד עם השאלה (לחיצות רק אחרי שה-fade הסתיים)
-    if (!withSound){ box.classList.remove("pending"); box.style.pointerEvents = "none"; }
+    if (hasSound(n)) playSound(n); else stopSound();   // השמע (אם יש) מתחיל עם הצגת השאלה
     await fadeTo(cur, scr);
 
-    if (withSound){
-      // השמע מתנגן על גבי השאלה בלבד, ואחרי OPTIONS_DELAY_MS התשובות נכנסות ב-fade in
-      await untilMs(tStart + CONFIG.OPTIONS_DELAY_MS);
-      document.documentElement.style.setProperty("--opt-fade", CONFIG.OPTIONS_FADE_MS + "ms");
-      box.classList.remove("pending"); box.classList.add("reveal");
-      box.style.pointerEvents = "none";
-      await raf2();
-    } else {
-    }
+    // בכל השאלות: השאלה לבד, ואחרי OPTIONS_DELAY_MS התשובות נכנסות ב-fade in
+    await untilMs(tStart + CONFIG.OPTIONS_DELAY_MS);
+    document.documentElement.style.setProperty("--opt-fade", CONFIG.OPTIONS_FADE_MS + "ms");
+    box.classList.remove("pending"); box.classList.add("reveal");
+    await raf2();
     const choice = await waitForChoice(scr);
     responses.push({n, choice: choice.choice, rt: choice.rt, order: shown.map(v => ({positive:"P", neutral:"N", negative:"G"})[v]).join("")});
     cur = scr;
